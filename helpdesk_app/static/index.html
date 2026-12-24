@@ -17,7 +17,7 @@
         <div class="pane-label" id="ticket-title">Ticket</div>
         <p class="ticket-summary" id="ticket-summary"></p>
         <div class="attachment-wrap">
-          <img id="error-popup-img" src="/api/ticket/error.png" width="460" height="240" alt="Attached workstation screenshot">
+          <img id="error-popup-img" width="460" height="240" alt="Attached workstation screenshot">
         </div>
       </aside>
 
@@ -37,6 +37,7 @@
 
   <script>
     let currentState = null;
+    let lastRunId = null;
 
     function renderState(st) {
       currentState = st;
@@ -45,7 +46,10 @@
 
       document.getElementById("ticket-title").textContent = st.title;
       document.getElementById("ticket-summary").textContent = st.ticket_summary;
-      document.getElementById("error-popup-img").src = "/api/ticket/error.png?r=" + encodeURIComponent(st.run_id);
+      if (st.run_id !== lastRunId) {
+        document.getElementById("error-popup-img").src = "/api/ticket/error.png?r=" + encodeURIComponent(st.run_id);
+        lastRunId = st.run_id;
+      }
 
       const banner = document.getElementById("status-banner");
       if (st.remediation_completed) {

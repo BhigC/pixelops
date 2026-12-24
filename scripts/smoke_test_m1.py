@@ -41,15 +41,24 @@ def build_visionpsy_payload(
     }
 
 
-def _load_font(size: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
-    for candidate in (
-        "/System/Library/Fonts/Menlo.ttc",
-        "/System/Library/Fonts/SFNSMono.ttf",
-        "/Library/Fonts/Arial.ttf",
-    ):
+DEFAULT_SMOKE_FONTS = (
+    "/System/Library/Fonts/Menlo.ttc",
+    "/System/Library/Fonts/SFNSMono.ttf",
+    "/Library/Fonts/Arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+)
+
+
+def _load_font(
+    size: int,
+    search_paths: tuple[str, ...] | None = None,
+) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
+    paths = DEFAULT_SMOKE_FONTS if search_paths is None else search_paths
+    for candidate in paths:
         if Path(candidate).exists():
             return ImageFont.truetype(candidate, size=size)
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def make_smoke_popup_png(blur_sigma: float = 0.0) -> bytes:

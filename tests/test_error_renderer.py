@@ -52,3 +52,16 @@ def test_schemas_validate_reset_and_manifest_contracts():
         steps=[],
     )
     assert manifest.terminal_status == "COMPLETED"
+
+
+def test_font_loader_falls_back_to_requested_pixel_size_when_paths_missing():
+    from helpdesk_app.error_renderer import _load_mono_font
+    from scripts.smoke_test_m1 import _load_font
+
+    f1 = _load_mono_font(24, search_paths=())
+    f2 = _load_font(24, search_paths=())
+    bbox1 = f1.getbbox("Auth-01")
+    bbox2 = f2.getbbox("Auth-01")
+    assert (bbox1[3] - bbox1[1]) >= 16
+    assert (bbox2[3] - bbox2[1]) >= 16
+

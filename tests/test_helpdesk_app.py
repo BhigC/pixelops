@@ -75,3 +75,73 @@ def test_all_six_scenarios_and_zero_chaos_controls_in_html(tmp_path):
     assert "1280" in html or "helpdesk-canvas" in html
     assert "Try Breaking PixelOps" not in html
     assert "/api/internal/reset" not in html
+
+
+def test_stacked_compact_grid_row_fits_error_popup_without_overflow():
+    from pathlib import Path
+    import re
+
+    css = (Path(__file__).resolve().parents[1] / "helpdesk_app" / "static" / "styles.css").read_text()
+    m = re.search(
+        r"#helpdesk-canvas\.layout-stacked_compact\s+\.workspace\s*\{[^}]*grid-template-rows:\s*(\d+)px\s+1fr",
+        css,
+    )
+    assert m is not None
+    assert int(m.group(1)) >= 345
+
+
+def test_index_html_guards_error_png_reload_by_run_id(tmp_path):
+    client = TestClient(create_app(tmp_path / "hd.sqlite"))
+    html = client.get("/").text
+    assert 'src="/api/ticket/error.png"' not in html
+    assert "lastRunId" in html
+
+
+def test_sqlite_connections_close_cleanly_under_concurrent_clicks(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import sqlite3
+    from helpdesk_app.db import HelpdeskStore
+    from helpdesk_app.schemas import ClickEventIn, ResetRequest
+
+    closed_count = 0
+    real_connect = sqlite3.connect
+
+    class ConnProxy:
+        def __init__(self, inner):
+            object.__setattr__(self, "_inner", inner)
+
+        def close(self):
+            nonlocal closed_count
+            closed_count += 1
+            return self._inner.close()
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+        def __setattr__(self, name, value):
+            setattr(self._inner, name, value)
+
+        def __enter__(self):
+            self._inner.__enter__()
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return self._inner.__exit__(exc_type, exc, tb)
+
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: ConnProxy(real_connect(*a, **kw)))
+    store = HelpdeskStore(tmp_path / "conc.sqlite")
+    assert hasattr(store, "_lock")
+    store.reset_run(ResetRequest(run_id="r_conc", scenario_id="01_original"))
+    before = closed_count
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(
+            pool.map(
+                lambda i: store.record_click(
+                    ClickEventIn(run_id="r_conc", x=10 + i, y=10, hit_kind="background", hit_id=None)
+                ),
+                range(12),
+            )
+        )
+    assert closed_count >= before + 12
+

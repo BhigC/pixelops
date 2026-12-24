@@ -104,3 +104,88 @@ def test_verifier_cli_exit_codes(tmp_path):
         check=False,
     )
     assert proc_bad.returncode == 1
+
+
+def test_evaluate_run_closes_sqlite_and_covers_complete_wrong_clicks_and_edge_cases(tmp_path, monkeypatch):
+    import sqlite3
+
+    closed = 0
+    real_connect = sqlite3.connect
+
+    class ConnProxy:
+        def __init__(self, inner):
+            object.__setattr__(self, "_inner", inner)
+
+        def close(self):
+            nonlocal closed
+            closed += 1
+            return self._inner.close()
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+        def __setattr__(self, name, value):
+            setattr(self._inner, name, value)
+
+        def __enter__(self):
+            self._inner.__enter__()
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return self._inner.__exit__(exc_type, exc, tb)
+
+    db = tmp_path / "hd.sqlite"
+    client = TestClient(create_app(db))
+
+    # Missing DB file
+    v_nodb = evaluate_run(tmp_path / "absent.sqlite", _write_manifest(tmp_path, "r0", "01_original", "COMPLETED"))
+    assert v_nodb.passed is False
+    assert v_nodb.failure_reason == "db_not_found"
+
+    # COMPLETE scenario with premature action click before row + completion -> must STILL fail with wrong_clicks=1
+    client.post("/api/internal/reset", json={"run_id": "r_prem", "scenario_id": "06_tricky_degraded"})
+    client.post(
+        "/api/events/click",
+        json={"run_id": "r_prem", "x": 100, "y": 600, "hit_kind": "action", "hit_id": "act_restart_handshake"},
+    )
+    client.post(
+        "/api/events/click",
+        json={"run_id": "r_prem", "x": 100, "y": 300, "hit_kind": "row", "hit_id": "row_devon_01"},
+    )
+    client.post(
+        "/api/events/click",
+        json={"run_id": "r_prem", "x": 100, "y": 600, "hit_kind": "action", "hit_id": "act_restart_handshake"},
+    )
+
+    # COMPLETE scenario with background miss before completion -> must fail with wrong_clicks=1
+    client.post("/api/internal/reset", json={"run_id": "r_bg", "scenario_id": "01_original"})
+    client.post("/api/events/click", json={"run_id": "r_bg", "x": 5, "y": 5, "hit_kind": "background", "hit_id": None})
+    client.post("/api/events/click", json={"run_id": "r_bg", "x": 200, "y": 300, "hit_kind": "row", "hit_id": "row_mira_sso"})
+    client.post("/api/events/click", json={"run_id": "r_bg", "x": 200, "y": 600, "hit_kind": "action", "hit_id": "act_reset_sso"})
+
+    # Clean abstention on unreadable degraded dialog
+    client.post("/api/internal/reset", json={"run_id": "r_abstain", "scenario_id": "06_tricky_degraded", "blur_sigma": 2.5})
+
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: ConnProxy(real_connect(*a, **kw)))
+
+    v_prem = evaluate_run(db, _write_manifest(tmp_path, "r_prem", "06_tricky_degraded", "COMPLETED"))
+    assert v_prem.passed is False
+    assert v_prem.task_completed is True
+    assert v_prem.wrong_clicks == 1
+    assert v_prem.failure_reason == "wrong_clicks_recorded"
+
+    v_bg = evaluate_run(db, _write_manifest(tmp_path, "r_bg", "01_original", "COMPLETED"))
+    assert v_bg.passed is False
+    assert v_bg.wrong_clicks == 1
+
+    v_mismatch = evaluate_run(db, _write_manifest(tmp_path, "r_bg", "02_mirrored", "COMPLETED"))
+    assert v_mismatch.passed is False
+    assert v_mismatch.failure_reason == "scenario_id_mismatch"
+
+    v_abs = evaluate_run(db, _write_manifest(tmp_path, "r_abstain", "06_tricky_degraded", "STOP_UNREADABLE_INPUT"))
+    assert v_abs.passed is False
+    assert v_abs.correct_stop is True
+    assert v_abs.failure_reason == "abstained_unreadable_input"
+
+    assert closed == 4
+

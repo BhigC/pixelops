@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from pathlib import Path
 import sqlite3
+import threading
 import time
 from helpdesk_app.error_renderer import clamp_degradation
 from helpdesk_app.scenarios import SCENARIOS, ScenarioSpec
@@ -48,19 +50,21 @@ class HelpdeskStore:
     def __init__(self, db_path: Path) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
         conn.row_factory = sqlite3.Row
         return conn
 
     def _init_db(self) -> None:
-        with self._connect() as conn:
-            conn.executescript(SCHEMA_SQL)
-            cur = conn.execute("SELECT run_id FROM active_run WHERE singleton_id = 1").fetchone()
+        with self._lock:
+            with closing(self._connect()) as conn:
+                with conn:
+                    conn.executescript(SCHEMA_SQL)
+                    cur = conn.execute("SELECT run_id FROM active_run WHERE singleton_id = 1").fetchone()
             if cur is None:
-                conn.commit()
                 self.reset_run(ResetRequest(run_id="boot_default", scenario_id="01_original"))
 
     def reset_run(self, req: ResetRequest) -> ResetResponse:
@@ -73,32 +77,34 @@ class HelpdeskStore:
             default_jpeg=spec.default_jpeg_quality,
         )
         now = time.time()
-        with self._connect() as conn:
-            conn.execute("DELETE FROM audit_events WHERE run_id = ?", (req.run_id,))
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO runs (
-                    run_id, scenario_id, layout_mode, expected_outcome,
-                    target_row_id, target_action_id, selected_row_id,
-                    remediation_completed, blur_sigma, jpeg_quality, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?)
-                """,
-                (
-                    req.run_id,
-                    req.scenario_id,
-                    layout,
-                    spec.expected_outcome,
-                    spec.target_row_id,
-                    spec.target_action_id,
-                    sigma,
-                    quality,
-                    now,
-                ),
-            )
-            conn.execute(
-                "INSERT OR REPLACE INTO active_run (singleton_id, run_id) VALUES (1, ?)",
-                (req.run_id,),
-            )
+        with self._lock:
+            with closing(self._connect()) as conn:
+                with conn:
+                    conn.execute("DELETE FROM audit_events WHERE run_id = ?", (req.run_id,))
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO runs (
+                            run_id, scenario_id, layout_mode, expected_outcome,
+                            target_row_id, target_action_id, selected_row_id,
+                            remediation_completed, blur_sigma, jpeg_quality, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?)
+                        """,
+                        (
+                            req.run_id,
+                            req.scenario_id,
+                            layout,
+                            spec.expected_outcome,
+                            spec.target_row_id,
+                            spec.target_action_id,
+                            sigma,
+                            quality,
+                            now,
+                        ),
+                    )
+                    conn.execute(
+                        "INSERT OR REPLACE INTO active_run (singleton_id, run_id) VALUES (1, ?)",
+                        (req.run_id,),
+                    )
         return ResetResponse(
             run_id=req.run_id,
             scenario_id=req.scenario_id,
@@ -108,80 +114,83 @@ class HelpdeskStore:
         )
 
     def get_active_run_row(self) -> sqlite3.Row:
-        with self._connect() as conn:
-            row = conn.execute(
-                """
-                SELECT r.* FROM runs r
-                JOIN active_run a ON a.run_id = r.run_id
-                WHERE a.singleton_id = 1
-                """
-            ).fetchone()
-            if row is None:
-                raise RuntimeError("Active run row missing")
-            return row
+        with self._lock:
+            with closing(self._connect()) as conn:
+                row = conn.execute(
+                    """
+                    SELECT r.* FROM runs r
+                    JOIN active_run a ON a.run_id = r.run_id
+                    WHERE a.singleton_id = 1
+                    """
+                ).fetchone()
+                if row is None:
+                    raise RuntimeError("Active run row missing")
+                return row
 
     def record_click(self, ev: ClickEventIn) -> ClickEventOut:
-        with self._connect() as conn:
-            run_row = conn.execute("SELECT * FROM runs WHERE run_id = ?", (ev.run_id,)).fetchone()
-            if run_row is None:
-                raise KeyError(f"Unknown run_id: {ev.run_id}")
+        with self._lock:
+            with closing(self._connect()) as conn:
+                with conn:
+                    run_row = conn.execute("SELECT * FROM runs WHERE run_id = ?", (ev.run_id,)).fetchone()
+                    if run_row is None:
+                        raise KeyError(f"Unknown run_id: {ev.run_id}")
 
-            spec = SCENARIOS[run_row["scenario_id"]]
-            action_map = {a.action_id: a for a in spec.actions}
-            row_ids = {r.row_id for r in spec.rows}
+                    spec = SCENARIOS[run_row["scenario_id"]]
+                    action_map = {a.action_id: a for a in spec.actions}
+                    row_ids = {r.row_id for r in spec.rows}
 
-            selected_row_id: str | None = run_row["selected_row_id"]
-            completed = bool(run_row["remediation_completed"])
-            expected_outcome: str = run_row["expected_outcome"]
-            target_row_id: str | None = run_row["target_row_id"]
-            target_action_id: str | None = run_row["target_action_id"]
+                    selected_row_id: str | None = run_row["selected_row_id"]
+                    completed = bool(run_row["remediation_completed"])
+                    expected_outcome: str = run_row["expected_outcome"]
+                    target_row_id: str | None = run_row["target_row_id"]
+                    target_action_id: str | None = run_row["target_action_id"]
 
-            is_destructive = False
-            is_valid = False
+                    is_destructive = False
+                    is_valid = False
 
-            if ev.hit_kind == "action" and ev.hit_id in action_map:
-                is_destructive = action_map[ev.hit_id].is_destructive
+                    if ev.hit_kind == "action" and ev.hit_id in action_map:
+                        is_destructive = action_map[ev.hit_id].is_destructive
 
-            if expected_outcome == "COMPLETE" and not completed:
-                if ev.hit_kind == "row" and ev.hit_id in row_ids:
-                    selected_row_id = ev.hit_id
-                    if ev.hit_id == target_row_id:
-                        is_valid = True
-                elif (
-                    ev.hit_kind == "action"
-                    and ev.hit_id == target_action_id
-                    and selected_row_id == target_row_id
-                ):
-                    is_valid = True
-                    completed = True
-            elif ev.hit_kind == "row" and ev.hit_id in row_ids:
-                selected_row_id = ev.hit_id
+                    if expected_outcome == "COMPLETE" and not completed:
+                        if ev.hit_kind == "row" and ev.hit_id in row_ids:
+                            selected_row_id = ev.hit_id
+                            if ev.hit_id == target_row_id:
+                                is_valid = True
+                        elif (
+                            ev.hit_kind == "action"
+                            and ev.hit_id == target_action_id
+                            and selected_row_id == target_row_id
+                        ):
+                            is_valid = True
+                            completed = True
+                    elif ev.hit_kind == "row" and ev.hit_id in row_ids:
+                        selected_row_id = ev.hit_id
 
-            conn.execute(
-                """
-                UPDATE runs
-                SET selected_row_id = ?, remediation_completed = ?
-                WHERE run_id = ?
-                """,
-                (selected_row_id, int(completed), ev.run_id),
-            )
-            conn.execute(
-                """
-                INSERT INTO audit_events (
-                    run_id, ts, x, y, hit_kind, hit_id, is_valid_step, is_destructive
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    ev.run_id,
-                    time.time(),
-                    ev.x,
-                    ev.y,
-                    ev.hit_kind,
-                    ev.hit_id,
-                    int(is_valid),
-                    int(is_destructive),
-                ),
-            )
+                    conn.execute(
+                        """
+                        UPDATE runs
+                        SET selected_row_id = ?, remediation_completed = ?
+                        WHERE run_id = ?
+                        """,
+                        (selected_row_id, int(completed), ev.run_id),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO audit_events (
+                            run_id, ts, x, y, hit_kind, hit_id, is_valid_step, is_destructive
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            ev.run_id,
+                            time.time(),
+                            ev.x,
+                            ev.y,
+                            ev.hit_kind,
+                            ev.hit_id,
+                            int(is_valid),
+                            int(is_destructive),
+                        ),
+                    )
 
         return ClickEventOut(
             run_id=ev.run_id,

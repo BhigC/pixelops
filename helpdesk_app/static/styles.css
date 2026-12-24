@@ -240,7 +240,7 @@ html, body {
 #helpdesk-canvas.layout-stacked_compact .workspace {
   display: grid;
   grid-template-columns: 1fr 510px;
-  grid-template-rows: 310px 1fr;
+  grid-template-rows: 348px 1fr;
   gap: 14px;
 }
 

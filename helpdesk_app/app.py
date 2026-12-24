@@ -98,5 +98,3 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     return app
 
-
-app = create_app()

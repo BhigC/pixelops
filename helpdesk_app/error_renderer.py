@@ -21,15 +21,24 @@ def clamp_degradation(
     return (round(sigma, 3), quality)
 
 
-def _load_mono_font(size: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
-    for path in (
-        "/System/Library/Fonts/Menlo.ttc",
-        "/System/Library/Fonts/SFNSMono.ttf",
-        "/Library/Fonts/Courier New.ttf",
-    ):
+DEFAULT_MONO_FONTS = (
+    "/System/Library/Fonts/Menlo.ttc",
+    "/System/Library/Fonts/SFNSMono.ttf",
+    "/Library/Fonts/Courier New.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+)
+
+
+def _load_mono_font(
+    size: int,
+    search_paths: tuple[str, ...] | None = None,
+) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
+    paths = DEFAULT_MONO_FONTS if search_paths is None else search_paths
+    for path in paths:
         if Path(path).exists():
             return ImageFont.truetype(path, size=size)
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def render_error_popup_png(

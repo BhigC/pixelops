@@ -14,9 +14,11 @@ All screen-capture surfaces (`surface/`), OpenCV contact-sheet grounding and `Vi
 
 ## Quick Start (Phase 1 Baseline)
 
-1. Run the test suite:
+1. Create a Python 3.12 virtual environment and run the test suite:
 
 ```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/pytest -v
 ```
 
@@ -26,15 +28,14 @@ All screen-capture surfaces (`surface/`), OpenCV contact-sheet grounding and `Vi
 bash scripts/setup_llama_m1.sh
 ```
 
-3. Start the local `VisionPsy2-850M` server on `127.0.0.1:8080` and run the M1 smoke test:
+3. Run the local `VisionPsy2-850M` Apple M1 Metal smoke test (`--spawn-server` starts and stops `llama-server` on `127.0.0.1:8080` automatically):
 
 ```bash
-bash scripts/start_visionpsy_server.sh
-.venv/bin/python scripts/smoke_test_m1.py
+.venv/bin/python scripts/smoke_test_m1.py --spawn-server
 ```
 
 4. Start the fictional IT helpdesk simulator on `127.0.0.1:5173`:
 
 ```bash
-.venv/bin/uvicorn helpdesk_app.app:app --host 127.0.0.1 --port 5173
+.venv/bin/uvicorn helpdesk_app.app:create_app --factory --host 127.0.0.1 --port 5173
 ```

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
@@ -52,7 +53,7 @@ def evaluate_run(db_path: Path | str, manifest_path: Path | str) -> Verification
         )
 
     uri = f"file:{db_file.resolve()}?mode=ro"
-    with sqlite3.connect(uri, uri=True) as conn:
+    with closing(sqlite3.connect(uri, uri=True, timeout=10.0)) as conn:
         conn.row_factory = sqlite3.Row
         run_row = conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
         if run_row is None:
