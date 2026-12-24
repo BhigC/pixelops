@@ -1,0 +1,268 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 1280px;
+  height: 800px;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+#helpdesk-canvas {
+  width: 1280px;
+  height: 800px;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px;
+  gap: 16px;
+}
+
+/* Theme 1: Light LTR (01_original, 04_stop_missing, 05_stop_duplicate) */
+#helpdesk-canvas.layout-ltr_light {
+  background: #eef2f7;
+  color: #161d2b;
+}
+
+#helpdesk-canvas.layout-ltr_light .topbar,
+#helpdesk-canvas.layout-ltr_light .ticket-pane,
+#helpdesk-canvas.layout-ltr_light .directory-card,
+#helpdesk-canvas.layout-ltr_light .actions-card {
+  background: #ffffff;
+  border: 2px solid #9aa8be;
+}
+
+/* Theme 2: Dark-Slate Mirrored RTL (02_mirrored, 06_tricky_degraded) */
+#helpdesk-canvas.layout-rtl_dark {
+  background: #111622;
+  color: #e8eef9;
+}
+
+#helpdesk-canvas.layout-rtl_dark .topbar,
+#helpdesk-canvas.layout-rtl_dark .ticket-pane,
+#helpdesk-canvas.layout-rtl_dark .directory-card,
+#helpdesk-canvas.layout-rtl_dark .actions-card {
+  background: #1b2233;
+  border: 2px solid #6b7c99;
+}
+
+#helpdesk-canvas.layout-rtl_dark .workspace {
+  flex-direction: row-reverse;
+}
+
+/* Theme 3: Stacked Compact with top toolbar & bottom directory (03_rearranged) */
+#helpdesk-canvas.layout-stacked_compact {
+  background: #f5f3ee;
+  color: #1c1e24;
+}
+
+#helpdesk-canvas.layout-stacked_compact .topbar,
+#helpdesk-canvas.layout-stacked_compact .ticket-pane,
+#helpdesk-canvas.layout-stacked_compact .directory-card,
+#helpdesk-canvas.layout-stacked_compact .actions-card {
+  background: #ffffff;
+  border: 2px solid #7d828f;
+}
+
+.topbar {
+  height: 52px;
+  border-radius: 8px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.status-banner {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 2px solid #63738f;
+  font-family: "Menlo", "Courier New", monospace;
+  font-size: 13px;
+}
+
+.status-banner.status-ok {
+  background: #166534;
+  color: #ffffff;
+  border-color: #22c55e;
+}
+
+.workspace {
+  flex: 1;
+  display: flex;
+  gap: 18px;
+}
+
+.ticket-pane {
+  width: 500px;
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ops-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pane-label {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ticket-summary {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.attachment-wrap {
+  margin-top: 4px;
+  display: flex;
+  justify-content: center;
+}
+
+#error-popup-img {
+  width: 460px;
+  height: 240px;
+  display: block;
+}
+
+.directory-card {
+  flex: 1;
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rows-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Row band geometry: width >= 680px, height = 52px, >= 2px luminance contrast border */
+.dir-row {
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 6px;
+  border: 2px solid #55657e;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  font-family: "Menlo", "Courier New", monospace;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.layout-ltr_light .dir-row,
+.layout-stacked_compact .dir-row {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.layout-rtl_dark .dir-row {
+  background: #253047;
+  color: #f1f5f9;
+  border-color: #8fa3c4;
+}
+
+.dir-row.selected {
+  border-color: #2563eb;
+  box-shadow: inset 0 0 0 2px #2563eb;
+  background: #dbeafe;
+  color: #0f172a;
+}
+
+.actions-card {
+  border-radius: 10px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Button pill geometry: width = 168px..215px, height = 44px, >= 2px luminance contrast border */
+.action-pill {
+  min-width: 162px;
+  max-width: 225px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 2px solid #334155;
+}
+
+.variant-primary {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: #93c5fd;
+}
+
+.variant-neutral {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: #475569;
+}
+
+.layout-rtl_dark .variant-neutral {
+  background: #334155;
+  color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.variant-danger {
+  background: #991b1b;
+  color: #ffffff;
+  border-color: #fca5a5;
+}
+
+/* Stacked Compact layout rearrangement (03_rearranged): Actions top-left, Ticket top-right, Directory full-width bottom */
+#helpdesk-canvas.layout-stacked_compact .workspace {
+  display: grid;
+  grid-template-columns: 1fr 510px;
+  grid-template-rows: 310px 1fr;
+  gap: 14px;
+}
+
+#helpdesk-canvas.layout-stacked_compact .ops-pane {
+  display: contents;
+}
+
+#helpdesk-canvas.layout-stacked_compact .actions-card {
+  grid-column: 1;
+  grid-row: 1;
+  justify-content: center;
+}
+
+#helpdesk-canvas.layout-stacked_compact .ticket-pane {
+  grid-column: 2;
+  grid-row: 1;
+  width: 510px;
+  padding: 10px 16px;
+  gap: 6px;
+}
+
+#helpdesk-canvas.layout-stacked_compact .directory-card {
+  grid-column: 1 / span 2;
+  grid-row: 2;
+}

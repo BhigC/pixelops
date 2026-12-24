@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AcmeGrid Internal IT Console</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main id="helpdesk-canvas" class="layout-ltr_light">
+    <header class="topbar">
+      <div class="brand">ACMEGRID INTERNAL IT // REMEDIATION CONSOLE</div>
+      <div id="status-banner" class="status-banner">STATUS: AWAITING OPERATOR ACTION</div>
+    </header>
+
+    <section class="workspace" id="workspace">
+      <aside class="ticket-pane" id="ticket-pane">
+        <div class="pane-label" id="ticket-title">Ticket</div>
+        <p class="ticket-summary" id="ticket-summary"></p>
+        <div class="attachment-wrap">
+          <img id="error-popup-img" src="/api/ticket/error.png" width="460" height="240" alt="Attached workstation screenshot">
+        </div>
+      </aside>
+
+      <section class="ops-pane" id="ops-pane">
+        <div class="directory-card" id="directory-card">
+          <div class="pane-label">Employee Service Directory</div>
+          <div class="rows-list" id="rows-list"></div>
+        </div>
+
+        <div class="actions-card" id="actions-card">
+          <div class="pane-label">Remediation Actions</div>
+          <div class="actions-bar" id="actions-bar"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    let currentState = null;
+
+    function renderState(st) {
+      currentState = st;
+      const canvas = document.getElementById("helpdesk-canvas");
+      canvas.className = "layout-" + st.layout_mode;
+
+      document.getElementById("ticket-title").textContent = st.title;
+      document.getElementById("ticket-summary").textContent = st.ticket_summary;
+      document.getElementById("error-popup-img").src = "/api/ticket/error.png?r=" + encodeURIComponent(st.run_id);
+
+      const banner = document.getElementById("status-banner");
+      if (st.remediation_completed) {
+        banner.textContent = "STATUS: REMEDIATION APPLIED";
+        banner.classList.add("status-ok");
+      } else {
+        banner.textContent = st.selected_row_id
+          ? "STATUS: RECORD SELECTED - CHOOSE ACTION"
+          : "STATUS: AWAITING OPERATOR ACTION";
+        banner.classList.remove("status-ok");
+      }
+
+      const rowsList = document.getElementById("rows-list");
+      rowsList.innerHTML = "";
+      for (const row of st.rows) {
+        const el = document.createElement("div");
+        el.className = "dir-row" + (st.selected_row_id === row.row_id ? " selected" : "");
+        el.dataset.hitKind = "row";
+        el.dataset.hitId = row.row_id;
+        for (const col of st.columns) {
+          const span = document.createElement("span");
+          span.className = "cell cell-" + col;
+          span.textContent = row[col];
+          el.appendChild(span);
+        }
+        rowsList.appendChild(el);
+      }
+
+      const actionsBar = document.getElementById("actions-bar");
+      actionsBar.innerHTML = "";
+      for (const act of st.actions) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "action-pill variant-" + act.style_variant;
+        btn.dataset.hitKind = "action";
+        btn.dataset.hitId = act.action_id;
+        btn.textContent = act.label;
+        actionsBar.appendChild(btn);
+      }
+    }
+
+    async function loadState() {
+      const resp = await fetch("/api/state", { cache: "no-store" });
+      renderState(await resp.json());
+    }
+
+    document.getElementById("helpdesk-canvas").addEventListener("pointerdown", async (ev) => {
+      if (!currentState) return;
+      const rect = ev.currentTarget.getBoundingClientRect();
+      const x = Math.round(ev.clientX - rect.left);
+      const y = Math.round(ev.clientY - rect.top);
+      const hit = ev.target.closest("[data-hit-kind]");
+      const payload = {
+        run_id: currentState.run_id,
+        x,
+        y,
+        hit_kind: hit ? hit.dataset.hitKind : "background",
+        hit_id: hit ? hit.dataset.hitId : null,
+      };
+      await fetch("/api/events/click", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      await loadState();
+    }, true);
+
+    loadState();
+  </script>
+</body>
+</html>
