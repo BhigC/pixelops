@@ -1,0 +1,37 @@
+{
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "base_url": "http://127.0.0.1:8080/v1",
+  "cases": [
+    {
+      "case": "clean_0.0",
+      "blur_sigma": 0.0,
+      "elapsed_seconds": 1.783,
+      "exact_fields_extracted": true,
+      "raw_content": "{\n    \"username\": \"mira.chen\",\n    \"service\": \"sso-gateway\",\n    \"error_code\": \"ERR_SSO_LOCKED_423\"\n}",
+      "usage": {
+        "completion_tokens": 42,
+        "prompt_tokens": 164,
+        "total_tokens": 206,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "case": "blurred_1.2",
+      "blur_sigma": 1.2,
+      "elapsed_seconds": 1.062,
+      "exact_fields_extracted": true,
+      "raw_content": "{\n    \"username\": \"mira.chen\",\n    \"service\": \"sso-gateway\",\n    \"error_code\": \"ERR_SSO_LOCKED_423\"\n}",
+      "usage": {
+        "completion_tokens": 42,
+        "prompt_tokens": 164,
+        "total_tokens": 206,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    }
+  ]
+}
