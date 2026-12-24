@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+models/*.gguf
+vendor/
+data/*.sqlite
+data/*.sqlite-*
+results/runs/
+.superpowers/sdd/
+.DS_Store
